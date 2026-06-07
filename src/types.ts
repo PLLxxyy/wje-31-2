@@ -16,6 +16,7 @@ export interface ScanOptions {
   minSize: number;
   similarity: boolean;
   similarityThreshold: number;
+  exportJson?: string;
 }
 
 export interface RemoveOptions {

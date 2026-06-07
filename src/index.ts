@@ -6,6 +6,7 @@ import {
   collectFiles,
   groupByHash,
   groupBySimilarity,
+  computeHash,
 } from "./utils";
 import { DuplicateGroup, ScanOptions, RemoveOptions, FileInfo } from "./types";
 
@@ -33,6 +34,11 @@ export async function findDuplicates(
       for (const f of list) hashGrouped.add(f.path);
     }
     const remaining = files.filter((f) => !hashGrouped.has(f.path));
+    for (const f of remaining) {
+      if (!f.hash) {
+        f.hash = computeHash(f.path);
+      }
+    }
     const simGroups = groupBySimilarity(remaining, options.similarityThreshold);
     for (const g of simGroups) {
       groups.push({

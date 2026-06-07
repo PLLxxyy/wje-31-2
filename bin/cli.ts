@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import * as fs from "fs";
+import * as path from "path";
 import { program } from "commander";
 import chalk from "chalk";
 import { findDuplicates, removeDuplicates } from "../src/index";
@@ -17,6 +19,7 @@ program
   .option("-m, --min-size <bytes>", "Minimum file size in bytes", "0")
   .option("--similarity", "Also find similar filenames", false)
   .option("-s, --similarity-threshold <number>", "Similarity threshold (0-1)", "0.85")
+  .option("--export-json <path>", "Export results to JSON file")
   .action(async (dir: string, options) => {
     try {
       const exts = options.exts
@@ -29,8 +32,12 @@ program
         minSize,
         similarity: !!options.similarity,
         similarityThreshold: threshold,
+        exportJson: options.exportJson,
       });
       console.log(formatGroups(groups));
+      if (options.exportJson) {
+        exportJson(groups, options.exportJson);
+      }
     } catch (err) {
       console.error(chalk.red("Error:"), err);
       process.exit(1);
@@ -78,4 +85,36 @@ function formatGroups(groups: import("../src/types").DuplicateGroup[]): string {
     }
   }
   return out;
+}
+
+function exportJson(
+  groups: import("../src/types").DuplicateGroup[],
+  outputPath: string
+): void {
+  const jsonGroups = groups.map((g, index) => ({
+    group: index + 1,
+    type: g.type,
+    size: g.size,
+    files: g.files.map((f) => ({
+      path: f.path,
+      hash: f.hash,
+      size: f.size,
+      mtime: new Date(f.mtime).toISOString(),
+    })),
+  }));
+
+  const jsonData = JSON.stringify(
+    {
+      totalGroups: groups.length,
+      exportTime: new Date().toISOString(),
+      groups: jsonGroups,
+    },
+    null,
+    2
+  );
+
+  const resolvedPath = path.resolve(outputPath);
+  fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+  fs.writeFileSync(resolvedPath, jsonData, "utf8");
+  console.log(chalk.green(`\nJSON results exported to: ${resolvedPath}`));
 }
